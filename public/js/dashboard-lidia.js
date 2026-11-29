@@ -106,7 +106,7 @@ function tipoMaisFrequente(chamados) {
 
         const partes = (chamado.resumo).split(" ");
 
-        const tipoFrequente = partes[5];
+        const tipoFrequente = partes[4];
 
         contagem[tipoFrequente] = (contagem[tipoFrequente] || 0) + 1;
     }
@@ -458,13 +458,13 @@ function renderizarDetalhe(cliente, dias) {
             <div class="detalhe-header">
                 <p class="detalhe-titulo">${escapar(cliente.empresa)} · detalhe</p>
                <!-- <div class="detalhe-periodo">
-                     <label class="filter-text" for="periodo-detalhe">Período</label> -->
+                     <label class="filter-text" for="periodo-detalhe">Período</label>
                     <select id="periodo-detalhe" class="select-tabela select-periodo-detalhe">
                         <option value="7">Últimos 7 dias</option>
                         <option value="30" selected>Últimos 30 dias</option>
                         <option value="90">Últimos 90 dias</option>
                     </select>
-                </div>
+                </div> -->
             </div>
 
             <div class="detalhe-graficos">
