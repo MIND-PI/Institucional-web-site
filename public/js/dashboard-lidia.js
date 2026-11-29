@@ -100,11 +100,15 @@ function tipoMaisFrequente(chamados) {
     const contagem = {};
 
     for (const chamado of chamados) {
-        if (!chamado.tipo) {
+        if (!chamado.resumo) {
             continue;
         }
 
-        contagem[chamado.tipo] = (contagem[chamado.tipo] || 0) + 1;
+        const partes = (chamado.resumo).split(" ");
+
+        const tipoFrequente = partes[5];
+
+        contagem[tipoFrequente] = (contagem[tipoFrequente] || 0) + 1;
     }
 
     let maisFrequente = null;
@@ -117,7 +121,7 @@ function tipoMaisFrequente(chamados) {
         }
     }
 
-    return maisFrequente ? `${maisFrequente} ×${maior}` : "—";
+    return maisFrequente ? `${maisFrequente} × ${maior}` : "—";
 }
 
 // Transforma a resposta do back-end em clientes com as métricas do período
