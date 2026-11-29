@@ -23,10 +23,13 @@ function renderAside() {
 
     type.pages.forEach(pag => {
         const paginaAtiva = pag.link.split("/").pop();
-        
+        // marcar dashboard macro como ativo também quando estivermos na página micro do CLP
+        const isDashboardMicroCLP = paginaAtual === "dashboard-micro-clp.html" && paginaAtiva === "dashboard-macro-CLP.html";
+        const isActive = paginaAtual == paginaAtiva || isDashboardMicroCLP;
+
         nav_flow.insertAdjacentHTML("beforeend", `
         <li class="nav-item">
-            <a href="${pag.link}" class="nav-link ${paginaAtual == paginaAtiva ? "active" : ""}">
+            <a href="${pag.link}" class="nav-link ${isActive ? "active" : ""}">
                 <i class="bi ${pag.icone}"></i>
                 ${pag.nome}
             </a>

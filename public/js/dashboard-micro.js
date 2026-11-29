@@ -540,7 +540,7 @@ function renderClps(clps) {
 
 function renderClpInfo(plc, timestamp) {
     let status_box = document.getElementById("status_box")
-    name_clp.innerHTML = plc.nome_clp
+    name_clp.innerHTML = `Dashboard predição | ${plc.nome_clp}`
 
     status_box.classList.remove("danger-bg")
     status_box.classList.remove("positve-bg")
