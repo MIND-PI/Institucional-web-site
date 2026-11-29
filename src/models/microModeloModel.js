@@ -2,11 +2,23 @@ var database = require("../database/config");
 
 // Todos os ids chegam já validados como número no controller.
 
-function buscarModelo(idModelo) {
+// Opções do filtro "Modelo": só os modelos da empresa do fornecedor logado
+function listarModelos(idEmpresa) {
     var instrucaoSql = `
     SELECT idmodelo AS idModelo, nome
     FROM modelo
-    WHERE idmodelo = ${Number(idModelo)};`;
+    WHERE empresaId = ${Number(idEmpresa)};`;
+    console.log("Executando a instrução SQL: \n" + instrucaoSql);
+    return database.executar(instrucaoSql);
+}
+
+// O modelo precisa pertencer à empresa do usuário (senão é de outro fornecedor)
+function buscarModelo(idModelo, idEmpresa) {
+    var instrucaoSql = `
+    SELECT idmodelo AS idModelo, nome
+    FROM modelo
+    WHERE idmodelo = ${Number(idModelo)}
+    AND empresaId = ${Number(idEmpresa)};`;
     console.log("Executando a instrução SQL: \n" + instrucaoSql);
     return database.executar(instrucaoSql);
 }
@@ -47,6 +59,7 @@ function buscarEmpresas(idsEmpresa) {
 }
 
 module.exports = {
+    listarModelos,
     buscarModelo,
     contarClps,
     buscarClps,

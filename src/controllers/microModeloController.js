@@ -84,7 +84,7 @@ async function buscarMicroModelo(req, res) {
 
         var ranking = dados.ranking || [];
         var idsClp = ranking.map(function (r) { return r.id_clp; });
-        var clps = await microModeloModel.buscarClps(idsClp);
+        var clps = await microModeloModel.buscarClps(idsClp, idModelo);
 
         var idsEmpresa = [];
         clps.forEach(function (c) {
