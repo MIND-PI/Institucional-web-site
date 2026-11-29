@@ -3,14 +3,24 @@ const rotulos = { critico: 'Crítico', atencao: 'Atenção', estavel: 'Estável'
 const chaveStatus = { 'Estável': 'estavel', 'Atenção': 'atencao', 'Crítico': 'critico' };
 const coresStatus = { 'Estável': '#22C55E', 'Atenção': '#F59E0B', 'Crítico': '#EF4444' };
 
-const idFornecedor = sessionStorage.getItem('ID_EMPRESA');
+// O backend descobre a empresa pelo usuário logado: o front só manda o id do usuário
+const idUsuario = sessionStorage.getItem('ID_USUARIO');
 const parametros = new URLSearchParams(window.location.search);
-let idModelo = parametros.get('modelo');
+// a tela Macro abre esta página com ?idModelo=...&periodo=...
+let idModelo = parametros.get('idModelo') || parametros.get('modelo');
+const PERIODOS_VALIDOS = ['24h', '7d', '30d'];
 
 let metaHealthScore = 75;
 let graficoStatus, graficoComponentes, graficoEvolucao;
 
 // ===== FORMATAÇÃO =====
+// Nomes vêm do banco: escapa antes de usar em innerHTML
+function escapar(texto) {
+    const div = document.createElement('div');
+    div.textContent = texto === null || texto === undefined ? '' : texto;
+    return div.innerHTML;
+}
+
 function arredondar(valor) {
     return valor === null || valor === undefined ? '—' : Math.round(valor);
 }
@@ -44,7 +54,16 @@ function atualizarLegenda(limites) {
 
 function montarKpis(dados) {
     const k = dados.kpis;
-    const status = statusDoHealth(k.health_mediano, dados.limites_status);
+
+    // Mesmo número e mesmo status do ranking da tela Macro (média dos CLPs ativos).
+    // JSON antigo, sem o bloco "modelo": cai para a mediana.
+    const modelo = dados.modelo;
+    const usaMedia = !!modelo && modelo.health_medio !== null && modelo.health_medio !== undefined;
+    const health = usaMedia ? modelo.health_medio : k.health_mediano;
+    const healthAnterior = usaMedia ? modelo.health_medio_anterior : k.health_mediano_anterior;
+    const status = usaMedia
+        ? (chaveStatus[modelo.status] || null)
+        : statusDoHealth(k.health_mediano, dados.limites_status);
 
     const outros = k.alertas_mediana_outros_modelos;
     let comparaOutros = 'Sem outros modelos para comparar';
@@ -65,11 +84,11 @@ function montarKpis(dados) {
             detalhe: `${k.clps_fora_padrao} de ${dados.totalClps} monitorados`
         },
         {
-            titulo: 'Health Score Mediano',
-            valor: String(arredondar(k.health_mediano)),
+            titulo: usaMedia ? 'Health Score Médio' : 'Health Score Mediano',
+            valor: String(arredondar(health)),
             unidade: '/100',
             status: status,
-            variacao: textoVariacao(k.health_mediano, k.health_mediano_anterior, 'pts', 'vs período anterior'),
+            variacao: textoVariacao(health, healthAnterior, 'pts', 'vs período anterior'),
             cor: '',
             detalhe: `Health ideal: ${metaHealthScore}`
         },
@@ -113,12 +132,12 @@ function renderizarRanking(ranking) {
         const status = chaveStatus[clp.status] || 'estavel';
         return `
         <tr>
-            <td>${clp.apelido}</td>
-            <td>${clp.cliente}</td>
-            <td>${clp.setor}</td>
+            <td>${escapar(clp.apelido)}</td>
+            <td>${escapar(clp.cliente)}</td>
+            <td>${escapar(clp.setor)}</td>
             <td><span class="health-valor">${arredondar(clp.health)}</span><span class="pill ${status}">${rotulos[status]}</span></td>
             <td>${clp.alertas}</td>
-            <td>${clp.pior_componente || '—'}</td>
+            <td>${escapar(clp.pior_componente) || '—'}</td>
         </tr>`;
     }).join('');
 }
@@ -289,29 +308,38 @@ function criarGraficoEvolucao() {
 }
 
 // ===== BUSCA DOS DADOS =====
+let contadorRequisicao = 0; // evita que uma resposta antiga sobrescreva uma mais nova
+
 async function carregarMicroModelo() {
     if (!idModelo) {
         limparTela('Selecione um modelo');
         return;
     }
 
+    const requisicao = ++contadorRequisicao;
     const periodo = document.getElementById('filtro-periodo').value;
 
     try {
-        const resposta = await fetch(`/microModelo/${idFornecedor}/${idModelo}/${periodo}`);
+        const resposta = await fetch(`/microModelo/${idUsuario}/${idModelo}/${periodo}`);
 
-        if (resposta.status === 404) {
-            const vazio = await resposta.json();
-            if (vazio.modeloNome) document.querySelector('.clp-h1').textContent = vazio.modeloNome;
-            limparTela('Ainda não há dados para este modelo');
-            return;
-        }
         if (!resposta.ok) {
-            limparTela('Não foi possível carregar os dados');
+            const erro = await resposta.json().catch(() => ({}));
+            if (requisicao !== contadorRequisicao) return;
+
+            // modelo do usuário, mas a ETL ainda não gerou dados para ele
+            if (resposta.status === 404 && erro.semDados) {
+                document.querySelector('.clp-h1').textContent = erro.modeloNome || 'Modelo';
+                limparTela('Ainda não há dados para este modelo');
+                return;
+            }
+
+            // 403 (não é fornecedor), 404 (modelo de outra empresa), etc.
+            limparTela(escapar(erro.message) || 'Não foi possível carregar os dados');
             return;
         }
 
         const dados = await resposta.json();
+        if (requisicao !== contadorRequisicao) return;
         metaHealthScore = dados.meta_health_score;
 
         document.querySelector('.clp-h1').textContent = dados.modeloNome || 'Modelo';
@@ -331,12 +359,12 @@ async function carregarMicroModelo() {
 async function carregarModelos() {
     const seletor = document.getElementById('filtro-modelo');
     try {
-        const resposta = await fetch(`/modelo/${idFornecedor}`);
+        const resposta = await fetch(`/microModelo/filtros/${idUsuario}`);
         if (!resposta.ok) return;
-        const modelos = await resposta.json();
+        const { modelos } = await resposta.json();
 
         seletor.innerHTML = '<option value="" disabled>Selecionar modelo</option>' +
-            modelos.map(m => `<option value="${m.idModelo}">${m.nome}</option>`).join('');
+            modelos.map(m => `<option value="${m.idModelo}">${escapar(m.nome)}${m.status === 0 ? ' (inativo)' : ''}</option>`).join('');
         seletor.value = idModelo || '';
     } catch (erro) {
         console.log(erro);
@@ -354,6 +382,12 @@ function trocarModelo() {
 
 // ===== INÍCIO E EVENTOS =====
 async function iniciar() {
+    // abre no mesmo período que o usuário estava vendo na tela Macro
+    const periodoUrl = parametros.get('periodo');
+    if (PERIODOS_VALIDOS.includes(periodoUrl)) {
+        document.getElementById('filtro-periodo').value = periodoUrl;
+    }
+
     criarGraficoStatus();
     criarGraficoComponentes();
     criarGraficoEvolucao();
@@ -367,7 +401,12 @@ async function iniciar() {
 
 document.getElementById('filtro-periodo').addEventListener('change', carregarMicroModelo);
 document.getElementById('filtro-modelo').addEventListener('change', trocarModelo);
-document.getElementById('btn-atualizar').addEventListener('click', carregarMicroModelo);
-document.getElementById('btn-refresh').addEventListener('click', carregarMicroModelo);
+// Botão de atualizar: liga só o que existir na página. Antes, getElementById(...) vinha null,
+// o addEventListener lançava TypeError e o iniciar() abaixo nunca rodava (tela em branco).
+// Só um botão é ligado: o ícone fica dentro do botão e o clique dele sobe para o botão (evita 2 buscas).
+const botaoAtualizar = ['btn-atualizar', 'btn-etl', 'btn-refresh']
+    .map(id => document.getElementById(id))
+    .find(Boolean);
+if (botaoAtualizar) botaoAtualizar.addEventListener('click', carregarMicroModelo);
 
 iniciar();

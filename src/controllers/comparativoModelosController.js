@@ -1,4 +1,5 @@
 var comparativoModelosModel = require("../models/comparativoModelosModel");
+var fornecedorService = require("../services/fornecedorService");
 const { getObject } = require("../services/getS3");
 
 var PERIODOS_VALIDOS = ["24h", "7d", "30d"];
@@ -14,21 +15,8 @@ function mensagemErro(erro) {
     return JSON.stringify(erro);
 }
 
-// Descobre a empresa pelo usuário logado (nunca confia em um id de empresa vindo do front)
-// e confere se ela é fornecedora. Devolve { idEmpresa } ou { erro: { status, message } }.
-async function buscarEmpresaFornecedor(idUsuario) {
-    var usuario = await comparativoModelosModel.buscarUsuarioEmpresa(idUsuario);
-
-    if (usuario.length == 0) {
-        return { erro: { status: 404, message: "Usuário não encontrado." } };
-    }
-
-    if (String(usuario[0].tipo).toLowerCase() != "fornecedor") {
-        return { erro: { status: 403, message: "Apenas fornecedores podem acessar o comparativo de modelos." } };
-    }
-
-    return { idEmpresa: usuario[0].empresaId };
-}
+// Empresa do usuário logado + checagem de fornecedor (regra compartilhada com a tela Micro Modelo)
+var buscarEmpresaFornecedor = fornecedorService.buscarEmpresaFornecedor;
 
 // O JSON do ETL vem com "nome": null nos modelos. Aqui o nome é preenchido com o do banco.
 function aplicarNomes(dados, modelos) {

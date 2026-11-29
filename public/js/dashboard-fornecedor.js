@@ -281,7 +281,7 @@ function plotarRanking(ranking) {
             ? `${escapar(modelo.pior_componente.rotulo)} · ${modelo.pior_componente.unidades_com_alerta} de ${modelo.pior_componente.unidades} unid.`
             : 'Sem alertas';
         const largura = modelo.health_medio == null ? 0 : Math.round(modelo.health_medio);
-        const link = `./dashboard-micro-modelo.html?idModelo=${modelo.id_modelo}`;
+        const link = `./dashboard-micro-modelo.html?idModelo=${modelo.id_modelo}&periodo=${document.getElementById('period-filter').value}`;
 
         html += `<tr data-id="${modelo.id_modelo}">
             <td><a class="ranking-link" href="${link}">${escapar(modelo.nome)}</a></td>
@@ -311,7 +311,8 @@ function plotarRanking(ranking) {
 
 // Abre a dashboard micro do modelo (clicando na linha, no nome ou no botão)
 function abrirDashboardModelo(idModelo) {
-    window.location.href = `./dashboard-micro-modelo.html?idModelo=${idModelo}`;
+    const periodo = document.getElementById('period-filter').value;
+    window.location.href = `./dashboard-micro-modelo.html?idModelo=${idModelo}&periodo=${periodo}`;
 }
 
 document.getElementById('ranking_body').addEventListener('click', function (event) {
