@@ -1,25 +1,59 @@
-var jiraUrl = process.env.JIRA_URL;
-var jiraEmail = process.env.JIRA_EMAIL;
-var jiraToken = process.env.JIRA_API_TOKEN;
-var projectKey = process.env.JIRA_PROJECT_KEY;
+var jiraModel = require("../models/jiraModel");
+var jiraUrlLegado = process.env.JIRA_URL;
+var jiraEmailLegado = process.env.JIRA_EMAIL;
+var jiraTokenLegado = process.env.JIRA_API_TOKEN;
+var projectKeyLegado = process.env.JIRA_PROJECT_KEY;
 
-async function consultarJira() {
-
-    if (!jiraUrl || !jiraEmail || !jiraToken || !projectKey) {
-        throw new Error("As variáveis de ambiente do Jira não foram configuradas.");
+function validarConfiguracao(configuracao) {
+    if (
+        !configuracao.urlJira ||
+        !configuracao.emailApi ||
+        !configuracao.tokenApi ||
+        !configuracao.chaveProjeto
+    ) {
+        throw new Error(
+            `Configuração Jira incompleta para ${configuracao.nomeEmpresa || "uma empresa"}.`
+        );
     }
 
+    if (!/^[A-Za-z0-9_-]+$/.test(configuracao.chaveProjeto)) {
+        throw new Error(
+            `Chave de projeto Jira inválida para ${configuracao.nomeEmpresa || "uma empresa"}.`
+        );
+    }
+
+    var url;
+
+    try {
+        url = new URL(configuracao.urlJira);
+    } catch (erro) {
+        throw new Error(
+            `URL Jira inválida para ${configuracao.nomeEmpresa || "uma empresa"}.`
+        );
+    }
+
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+        throw new Error(
+            `Protocolo da URL Jira inválido para ${configuracao.nomeEmpresa || "uma empresa"}.`
+        );
+    }
+
+    return url.toString().replace(/\/+$/, "");
+}
+
+async function consultarChamadosDaConfiguracao(configuracao) {
+    var jiraUrl = validarConfiguracao(configuracao);
+
     var autenticacao = Buffer
-        .from(`${jiraEmail}:${jiraToken}`)
+        .from(`${configuracao.emailApi}:${configuracao.tokenApi}`)
         .toString("base64");
 
     var chamados = [];
     var nextPageToken = null;
 
     do {
-
         var corpo = {
-            jql: `project = ${projectKey} ORDER BY created DESC`,
+            jql: `project = ${configuracao.chaveProjeto} ORDER BY created DESC`,
             maxResults: 100,
             fields: [
                 "summary",
@@ -27,6 +61,7 @@ async function consultarJira() {
                 "priority",
                 "issuetype",
                 "created",
+                "updated",
                 "resolutiondate"
             ]
         };
@@ -35,22 +70,22 @@ async function consultarJira() {
             corpo.nextPageToken = nextPageToken;
         }
 
-        var resposta = await fetch(
-            `${jiraUrl.replace(/\/+$/, "")}/rest/api/3/search/jql`,
-            {
-                method: "POST",
-                headers: {
-                    "Authorization": `Basic ${autenticacao}`,
-                    "Accept": "application/json",
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(corpo)
-            }
-        );
+        var resposta = await fetch(`${jiraUrl}/rest/api/3/search/jql`, {
+            method: "POST",
+            headers: {
+                "Authorization": `Basic ${autenticacao}`,
+                "Accept": "application/json",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(corpo)
+        });
 
         if (!resposta.ok) {
             var erro = await resposta.text();
-            throw new Error(`Erro Jira (${resposta.status}): ${erro}`);
+
+            throw new Error(
+                `Erro Jira (${resposta.status}) para ${configuracao.nomeEmpresa}: ${erro}`
+            );
         }
 
         var dados = await resposta.json();
@@ -68,41 +103,113 @@ async function consultarJira() {
             prioridade: chamado.fields.priority?.name,
             tipo: chamado.fields.issuetype?.name,
             criadoEm: chamado.fields.created,
-            resolvidoEm: chamado.fields.resolutiondate
+            atualizadoEm: chamado.fields.updated,
+            resolvidoEm: chamado.fields.resolutiondate,
+
+            empresaId: configuracao.idEmpresa,
+            empresaNome: configuracao.nomeEmpresa,
+            chaveProjeto: configuracao.chaveProjeto
         };
     });
 }
 
+
+async function consultarJira(idEmpresa) {
+    var configuracoes = await jiraModel.listarConfiguracoesPorEmpresa(idEmpresa);
+
+    if (!configuracoes || configuracoes.length === 0) {
+        return [];
+    }
+
+    var resultados = await Promise.allSettled(
+        configuracoes.map(function (configuracao) {
+            return consultarChamadosDaConfiguracao(configuracao);
+        })
+    );
+
+    var chamados = [];
+    var quantidadeErros = 0;
+
+    resultados.forEach(function (resultado, indice) {
+        if (resultado.status === "fulfilled") {
+            chamados = chamados.concat(resultado.value);
+        } else {
+            quantidadeErros++;
+
+            var nomeEmpresa =
+                configuracoes[indice].nomeEmpresa ||
+                configuracoes[indice].idEmpresa;
+
+            console.error(
+                `Falha ao consultar Jira da empresa ${nomeEmpresa}:`,
+                resultado.reason.message
+            );
+        }
+    });
+
+    if (chamados.length === 0 && quantidadeErros > 0) {
+        throw new Error(
+            "Não foi possível consultar nenhuma das configurações Jira vinculadas à empresa."
+        );
+    }
+
+    return chamados;
+}
+
+
 async function consultarAlertasClp(periodo, clp, mac) {
-
-    if (!jiraUrl || !jiraEmail || !jiraToken || !projectKey) {
-        throw new Error("As variáveis de ambiente do Jira não foram configuradas.");
+    if (
+        !jiraUrlLegado ||
+        !jiraEmailLegado ||
+        !jiraTokenLegado ||
+        !projectKeyLegado
+    ) {
+        throw new Error(
+            "As variáveis de ambiente do Jira não foram configuradas."
+        );
     }
 
-    if (periodo != "24h" && periodo != "7d" && periodo != "30d") {
-        throw new Error('Período inválido. Use formatos como "24h", "7d" ou "30d".');
+    if (
+        periodo !== "24h" &&
+        periodo !== "7d" &&
+        periodo !== "30d"
+    ) {
+        throw new Error(
+            'Período inválido. Use "24h", "7d" ou "30d".'
+        );
     }
 
-    const autenticacao = Buffer.from(`${jiraEmail}:${jiraToken}`).toString("base64");
-    const url = `${jiraUrl.replace(/\/+$/, "")}/rest/api/3/search/jql`;
+    var autenticacao = Buffer
+        .from(`${jiraEmailLegado}:${jiraTokenLegado}`)
+        .toString("base64");
 
-    const jql = `project = ${projectKey} AND created >= -${periodo} ORDER BY created DESC`;
+    var url = `${jiraUrlLegado.replace(/\/+$/, "")}/rest/api/3/search/jql`;
 
-    let chamados = [];
-    let nextPageToken = null;
+    var jql = `project = ${projectKeyLegado} AND created >= -${periodo} ORDER BY created DESC`;
+
+    var chamados = [];
+    var nextPageToken = null;
 
     do {
-        const corpo = {
-            jql,
+        var corpo = {
+            jql: jql,
             maxResults: 100,
-            fields: ["summary", "status", "priority", "issuetype", "created", "updated", "resolutiondate"]
+            fields: [
+                "summary",
+                "status",
+                "priority",
+                "issuetype",
+                "created",
+                "updated",
+                "resolutiondate"
+            ]
         };
 
         if (nextPageToken) {
             corpo.nextPageToken = nextPageToken;
         }
 
-        const resposta = await fetch(url, {
+        var resposta = await fetch(url, {
             method: "POST",
             headers: {
                 "Authorization": `Basic ${autenticacao}`,
@@ -113,62 +220,51 @@ async function consultarAlertasClp(periodo, clp, mac) {
         });
 
         if (!resposta.ok) {
-            const erro = await resposta.text();
+            var erro = await resposta.text();
+
             throw new Error(`Erro Jira (${resposta.status}): ${erro}`);
         }
 
-        const dados = await resposta.json();
+        var dados = await resposta.json();
+
         chamados = chamados.concat(dados.issues || []);
+
         nextPageToken = dados.nextPageToken || null;
+
     } while (nextPageToken);
 
-    // Filtros por nome do CLP e MAC 
-    // São opcionais pela validação, caso sejam informados, precisam bater
-    const clpBusca = clp ? clp.trim().toLowerCase() : null;
-    const macBusca = mac ? mac.trim().toLowerCase() : null;
+    var clpBusca = clp ? clp.trim().toLowerCase() : null;
+    var macBusca = mac ? mac.trim().toLowerCase() : null;
 
-    const chamadosFiltrados = chamados.filter(function (chamado) {
+    return chamados
+        .filter(function (chamado) {
+            var resumo = chamado.fields.summary?.toLowerCase();
 
-        // Coloca toLowerCase, coloquei o "?" para tratar, seria por exemplo,
-        // Se tiver sumarry faz tolowercase, se não ele vira undefined e não quebra o código por causa do toLowerCae
-        const resumo = chamado.fields.summary?.toLowerCase();
+            if (!resumo) return false;
 
-        // Se não tiver resumo retorna false, é tipo "Descartar"
-        if (!resumo) {
-            return false;
-        }
+            if (clpBusca && !resumo.includes(clpBusca)) {
+                return false;
+            }
 
-        // Se não for igual ao clpBuscar retorna false, é tipo "Descartar"
-        if (clpBusca && !resumo.includes(clpBusca)) {
-            return false;
-        }
+            if (macBusca && !resumo.includes(macBusca)) {
+                return false;
+            }
 
-        // Se não for igual ao macBusca retorna false, é tipo "Descartar"
-        if (macBusca && !resumo.includes(macBusca)) {
-            return false;
-        }
-
-        return true;
-    });
-
-    // Mapeio todas as variaveis pegando apenas partes especificas do chamado
-    const resultado = chamadosFiltrados.map(function (chamado) {
-        return {
-            chave: chamado.key,                          
-            resumo: chamado.fields.summary,              
-            status: chamado.fields.status?.name,         
-            prioridade: chamado.fields.priority?.name,   
-            tipo: chamado.fields.issuetype?.name,        
-            criadoEm: chamado.fields.created,
-            atualizadoEm: chamado.fields.updated,
-            resolvidoEm: chamado.fields.resolutiondate
-        };
-    });
-
-    // Retorno a nova lista com as partes do chamado que quero
-    return resultado
+            return true;
+        })
+        .map(function (chamado) {
+            return {
+                chave: chamado.key,
+                resumo: chamado.fields.summary,
+                status: chamado.fields.status?.name,
+                prioridade: chamado.fields.priority?.name,
+                tipo: chamado.fields.issuetype?.name,
+                criadoEm: chamado.fields.created,
+                atualizadoEm: chamado.fields.updated,
+                resolvidoEm: chamado.fields.resolutiondate
+            };
+        });
 }
-
 
 module.exports = {
     consultarJira,

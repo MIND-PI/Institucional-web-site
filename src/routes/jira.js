@@ -3,9 +3,7 @@ var router = express.Router();
 
 var jiraController = require("../controllers/jiraController");
 
-router.get("/", jiraController.listarChamados);
-router.get("/listar-alertas-clp/:nomeClp/:mac/:periodo", function (req, res) {
-    jiraController.listasAlertasClp(req, res)
-});
+router.get("/listar-alertas-clp/:nomeClp/:mac/:periodo",jiraController.listasAlertasClp);
+router.get("/:idEmpresa",jiraController.listarChamados);
 
 module.exports = router;
