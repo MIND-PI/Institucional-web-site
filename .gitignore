@@ -5,4 +5,5 @@ package-lock.json
 .github
 .env.dev
 agents.md
+.idea
 AGENTS.md
