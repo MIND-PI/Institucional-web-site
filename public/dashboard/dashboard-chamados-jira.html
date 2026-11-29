@@ -411,24 +411,49 @@
     }
 
 
+
     async function obterDados() {
         try {
-            const resposta = await fetch("/jira");
-            if (!resposta.ok) {
-                throw new Error("Erro ao consultar os chamados do Jira.");
+            const idEmpresa = sessionStorage.getItem("ID_EMPRESA");
+
+            if (!idEmpresa) {
+                throw new Error(
+                    "Não foi possível identificar a empresa do usuário logado."
+                );
             }
+
+            const resposta = await fetch(
+                `/jira/${encodeURIComponent(idEmpresa)}`
+            );
+
+            if (!resposta.ok) {
+                throw new Error(
+                    "Erro ao consultar os chamados do Jira."
+                );
+            }
+
             chamadosJira = await resposta.json();
-            console.log("Chamados recebidos do Jira:", chamadosJira);
+
+            console.log(
+                "Chamados recebidos do Jira:",
+                chamadosJira
+            );
+
             AtualizarKPIs();
             GraficoTempoResolucao();
             GraficoHeatmap();
             GraficoClpsMaisChamados();
-            await analisarDashboardIA();
-        } catch (erro) {
-            console.error("Erro ao carregar dashboard:", erro);
-        }
 
+            await analisarDashboardIA();
+
+        } catch (erro) {
+            console.error(
+                "Erro ao carregar dashboard:",
+                erro
+            );
+        }
     }
+
 
     btnEtl.addEventListener('click', obterDados);
 
