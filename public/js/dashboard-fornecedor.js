@@ -15,6 +15,9 @@ const COR_VARIACAO = {
     sem_dados: '#94A3B8'
 };
 
+// Mapa de problemas e variação mostram só os piores modelos (pelo health médio)
+const MAX_MODELOS_GRAFICOS = 5;
+
 let filtrosDisponiveis = { setores: [], empresas: [] };
 let graficoVariacao = null;
 let contadorRequisicao = 0; // evita que uma resposta antiga sobrescreva uma mais nova
@@ -37,6 +40,13 @@ function arredondar(valor) {
 
 function arredondarUmaCasa(valor) {
     return Number(Number(valor).toFixed(1));
+}
+
+// Mantém só os modelos de idsVisiveis, na mesma ordem (do pior para o melhor)
+function somenteVisiveis(itens, idsVisiveis) {
+    return (itens || [])
+        .filter(function (item) { return idsVisiveis.includes(item.id_modelo); })
+        .sort(function (a, b) { return idsVisiveis.indexOf(a.id_modelo) - idsVisiveis.indexOf(b.id_modelo); });
 }
 
 // Empresa escolhida > setor escolhido > todos
@@ -97,10 +107,18 @@ async function carregarDados() {
 
         if (requisicao != contadorRequisicao) return;
 
+        // pior health primeiro; modelo sem health vai para o fim
+        const ranking = (dados.ranking || []).slice().sort(function (a, b) {
+            return (a.health_medio ?? 1e9) - (b.health_medio ?? 1e9);
+        });
+        const idsPiores = ranking.slice(0, MAX_MODELOS_GRAFICOS).map(function (m) {
+            return m.id_modelo;
+        });
+
         plotarKpis(dados.kpis);
-        plotarRanking(dados.ranking);
-        plotarMapaProblemas(dados.mapa_problemas);
-        plotarVariacao(dados.variacao);
+        plotarRanking(ranking);
+        plotarMapaProblemas(dados.mapa_problemas, idsPiores);
+        plotarVariacao(dados.variacao, idsPiores);
     } catch (erro) {
         console.log(erro);
         mostrarSemDados('Não foi possível carregar os dados.');
@@ -114,7 +132,6 @@ function mostrarSemDados(mensagem) {
     document.getElementById('kpi-degradacao').textContent = '—';
     document.getElementById('kpi-health').textContent = '—';
     document.getElementById('kpi-health').className = 'kpi-result-big';
-    document.getElementById('kpi-box-health').className = 'kpi-box';
     document.getElementById('kpi-health-detalhe').textContent = '';
 
     document.getElementById('ranking_body').innerHTML =
@@ -207,7 +224,6 @@ function plotarKpis(kpis) {
 
     document.getElementById('kpi-health').textContent = arredondar(health.valor);
     document.getElementById('kpi-health').className = 'kpi-result-big' + (cor ? ' text-' + cor : '');
-    document.getElementById('kpi-box-health').className = 'kpi-box' + (cor ? ' kpi-' + cor : '');
 
     const detalhe = document.getElementById('kpi-health-detalhe');
 
@@ -242,7 +258,7 @@ function textoTendencia(tendencia) {
         case 'melhorou':
             return { texto: `▲ +${delta} pts`, cor: 'text-positive' };
         case 'sem_variacao':
-            return { texto: 'estável', cor: 'text-secondary' };
+            return { texto: 'estável', cor: 'text-positive' };
         default:
             return { texto: '—', cor: 'text-secondary' };
     }
@@ -265,7 +281,7 @@ function plotarRanking(ranking) {
             ? `${escapar(modelo.pior_componente.rotulo)} · ${modelo.pior_componente.unidades_com_alerta} de ${modelo.pior_componente.unidades} unid.`
             : 'Sem alertas';
         const largura = modelo.health_medio == null ? 0 : Math.round(modelo.health_medio);
-        const link = `./dashboard-micro-modelo.html?modelo=${modelo.id_modelo}`;
+        const link = `./dashboard-micro-modelo.html?idModelo=${modelo.id_modelo}`;
 
         html += `<tr data-id="${modelo.id_modelo}">
             <td><a class="ranking-link" href="${link}">${escapar(modelo.nome)}</a></td>
@@ -295,7 +311,7 @@ function plotarRanking(ranking) {
 
 // Abre a dashboard micro do modelo (clicando na linha, no nome ou no botão)
 function abrirDashboardModelo(idModelo) {
-    window.location.href = `./dashboard-micro-modelo.html?modelo=${idModelo}`;
+    window.location.href = `./dashboard-micro-modelo.html?idModelo=${idModelo}`;
 }
 
 document.getElementById('ranking_body').addEventListener('click', function (event) {
@@ -311,10 +327,11 @@ document.getElementById('ranking_body').addEventListener('click', function (even
 // MAPA DE PROBLEMAS (modelo x componente)
 // ======================================
 
-function plotarMapaProblemas(mapa) {
+function plotarMapaProblemas(mapa, idsVisiveis) {
     const grade = document.getElementById('heat_grid');
+    const linhas = mapa ? somenteVisiveis(mapa.linhas, idsVisiveis) : [];
 
-    if (!mapa || mapa.linhas.length == 0) {
+    if (linhas.length == 0) {
         grade.innerHTML = '';
         return;
     }
@@ -325,7 +342,7 @@ function plotarMapaProblemas(mapa) {
         html += `<div class="heat-header">${escapar(componente.rotulo)}</div>`;
     });
 
-    mapa.linhas.forEach(function (linha) {
+    linhas.forEach(function (linha) {
         html += `<div class="heat-model">${escapar(linha.nome)}</div>`;
 
         mapa.componentes.forEach(function (componente) {
@@ -344,15 +361,23 @@ function plotarMapaProblemas(mapa) {
 // VARIAÇÃO DO HEALTH POR MODELO
 // ======================================
 
-function plotarVariacao(variacao) {
+function plotarVariacao(variacao, idsVisiveis) {
     if (graficoVariacao) {
         graficoVariacao.destroy();
         graficoVariacao = null;
     }
 
-    if (!variacao || variacao.length == 0) {
+    variacao = somenteVisiveis(variacao, idsVisiveis);
+
+    if (variacao.length == 0) {
         return;
     }
+
+    // Altura do gráfico = altura das linhas do mapa de problemas x número de modelos
+    // (em vez de esticar até o fim do box). Se faltar espaço, o CSS encolhe.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    document.querySelector('.chart-wrapper').style.height =
+        Math.round(variacao.length * 4.6 * rem + 3 * rem) + 'px';
 
     const nomes = [];
     const valores = [];
@@ -377,7 +402,7 @@ function plotarVariacao(variacao) {
                 backgroundColor: cores,
                 borderRadius: 0,
                 borderSkipped: false,
-                maxBarThickness: 36
+                maxBarThickness: 44
             }]
         },
 
@@ -402,8 +427,8 @@ function plotarVariacao(variacao) {
                     max: maiorVariacao,
 
                     ticks: {
-                        color: '#94A3B8',
-                        font: { size: 10 }
+                        color: '#CBD5E1',
+                        font: { size: 14 }
                     },
 
                     grid: {
@@ -422,8 +447,8 @@ function plotarVariacao(variacao) {
                         color: '#FFFFFF',
                         font: {
                             family: 'Montserrat',
-                            size: 11,
-                            weight: '600'
+                            size: 15,
+                            weight: '700'
                         }
                     }
                 }
@@ -441,16 +466,16 @@ function plotarVariacao(variacao) {
 
                     ctx.save();
                     ctx.fillStyle = '#FFFFFF';
-                    ctx.font = '600 12px Montserrat, sans-serif';
+                    ctx.font = '700 16px Montserrat, sans-serif';
                     ctx.textBaseline = 'middle';
 
                     // Barra negativa: texto fica na esquerda da ponta
                     if (valor < 0) {
                         ctx.textAlign = 'right';
-                        ctx.fillText(`${valor} pts`, barra.x - 8, barra.y);
+                        ctx.fillText(`${valor} pts`, barra.x - 10, barra.y);
                     } else {
                         ctx.textAlign = 'left';
-                        ctx.fillText(`${valor > 0 ? '+' : ''}${valor} pts`, barra.x + 8, barra.y);
+                        ctx.fillText(`${valor > 0 ? '+' : ''}${valor} pts`, barra.x + 10, barra.y);
                     }
 
                     ctx.restore();
