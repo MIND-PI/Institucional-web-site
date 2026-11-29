@@ -197,6 +197,7 @@ function desenharGraficoLinha(serie, config) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: { padding: { right: 20 } },
 
             plugins: {
                 legend: {
@@ -221,7 +222,8 @@ function desenharGraficoLinha(serie, config) {
                         color: '#94A3B8',
                         autoSkip: serie.autoSkip,
                         maxTicksLimit: 10,
-                        maxRotation: 0
+                        maxRotation: 0,
+                        padding: 6
                     },
                     grid: { display: false }
                 },
@@ -538,7 +540,7 @@ function renderClps(clps) {
 
 function renderClpInfo(plc, timestamp) {
     let status_box = document.getElementById("status_box")
-    name_clp.innerHTML = plc.nome_clp
+    name_clp.innerHTML = `Dashboard predição | ${plc.nome_clp}`
 
     status_box.classList.remove("danger-bg")
     status_box.classList.remove("positve-bg")

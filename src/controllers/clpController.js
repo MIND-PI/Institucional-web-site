@@ -25,7 +25,6 @@ function listarClpPorId(req, res) {
     } else {
         clpModel.listarClpPorId(idClp)
             .then(function (resultado) {
-
                 if (resultado.length == 0) {
                     return res.status(404).json("O id não é valido para um clp");
                 }
@@ -277,7 +276,6 @@ async function performanceAnalise(req, res) {
         return res.status(404).json({ erro: "Não foram encontrados dados para este CLP" })
     }
 
-    console.log(object)
     return res.status(200).json(object)
 }
 
@@ -301,7 +299,6 @@ async function predicaoAnalise(req, res) {
         return res.status(404).json({ erro: "Não foram encontradas métricas para este CLP" })
     }
 
-    console.log(object)
     return res.status(200).json(object)
 }
 
@@ -323,7 +320,6 @@ async function predicaoMetrica(req, res) {
         return res.status(404).json({ erro: "Não foram encontradas métricas para este CLP" })
     }
 
-    console.log(object)
     return res.status(200).json(object)
 }
 
