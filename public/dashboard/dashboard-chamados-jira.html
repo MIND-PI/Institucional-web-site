@@ -144,10 +144,6 @@
                     </button>
                 </div>
 
-                <div class="filter-box">
-                    <i class="bi bi-arrow-clockwise"></i>
-                </div>
-
             </div>
         </header>
 
@@ -276,9 +272,7 @@
     // Extrai o nome do CLP antes do primeiro |
     function extrairNomeCLP(resumo) {
         if (!resumo) return null;
-
         const clp = resumo.split('|')[0].trim();
-
         return clp && !clp.includes(' ') ? clp : null;
     }
 
@@ -334,20 +328,17 @@
                     !isNaN(dataResolucao.getTime()) &&
                     dataResolucao >= dataCriacao
                 ) {
-
                     const diferencaMinutos =
                         (dataResolucao - dataCriacao) / (1000 * 60);
 
                     tempoTotalResolucao += diferencaMinutos;
                     chamadosResolvidos++;
-
                 }
             }
 
         });
 
-        const clpMaisOcorrencias = Object.entries(contagemClps)
-            .sort((a, b) => b[1] - a[1])[0];
+        const clpMaisOcorrencias = Object.entries(contagemClps).sort((a, b) => b[1] - a[1])[0];
 
         document.getElementById('kpi-clp').textContent =
             clpMaisOcorrencias ? clpMaisOcorrencias[0] : 'Sem dados';
