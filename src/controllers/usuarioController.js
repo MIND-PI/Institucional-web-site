@@ -190,10 +190,28 @@ function cadastrarEmpresa(req, res) {
         });
 }
 
+
+async function buscarEmpresaPeloId(req, res) {
+    try {
+        let resultado = await usuarioModel.buscarEmpresaPeloId(Number(req.params.idEmpresa || req.body.idEmpresa))
+
+        let empresa = resultado[0];
+        res.json([{
+            idEmpresa: empresa.idEmpresa,
+            nomeFantasia: empresa.nome_fantasia
+        }]);
+
+    } catch (err) {
+        console.log(err);
+        res.status(500).json({ message: "Não foi possível buscar a empresa." });
+    }
+}
+
 module.exports = {
     autenticar,
     cadastrar,
     atualizarPerfil,
     buscarUsuarioPeloId,
-    cadastrarEmpresa
+    cadastrarEmpresa,
+    buscarEmpresaPeloId
 };

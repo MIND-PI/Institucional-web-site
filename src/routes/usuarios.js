@@ -23,4 +23,7 @@ router.put("/atualizar/:id", upload.single('imagemPerfil'), function (req, res) 
     usuarioController.atualizarPerfil(req, res);
 });
 
+router.get('/buscarEmpresa/:idEmpresa', (req, res) => {
+    usuarioController.buscarEmpresaPeloId(req, res);
+});
 module.exports = router;

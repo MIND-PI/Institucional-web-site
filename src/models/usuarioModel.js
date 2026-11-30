@@ -117,10 +117,17 @@ function atualizarPerfil(id, nome, senha, imagemPerfil) {
     return database.executar(instrucaoSql);
 }
 
+
+function buscarEmpresaPeloId(id) {
+    let instrucaoSql = `SELECT * FROM empresa WHERE idEmpresa = ${id};`;
+    return database.executar(instrucaoSql);
+}
+
 module.exports = {
     autenticar,
     cadastrar,
     cadastrarEmpresa,
     buscarUsuarioPeloId,
-    atualizarPerfil
+    atualizarPerfil,
+    buscarEmpresaPeloId
 };
