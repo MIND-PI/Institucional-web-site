@@ -307,6 +307,11 @@
     text-align: center;
 }
 
+.blue-text{
+    color: var(--color-accent);
+    font-weight: 600;
+}
+
 .resumo-valor {
     font-size: 1rem;
     font-weight: 600;
