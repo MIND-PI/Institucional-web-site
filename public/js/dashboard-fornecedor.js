@@ -506,7 +506,3 @@ periodoSelect.addEventListener('change', function () {
 
     carregarDados();
 });
-
-// O ETL já atualiza 24h, 7d e 30d a cada 15 minutos: aqui só recarrega o resultado mais recente
-btnEtl.addEventListener('click', carregarDados);
-document.getElementById('btn-refresh').addEventListener('click', carregarDados);
