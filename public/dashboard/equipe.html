@@ -199,6 +199,26 @@
         </div>
     </div>
 
+    <!-- MODAL: REMOVER MEMBRO -->
+    <div class="overlay_config" id="overlay_remover_membro">
+        <div class="modal_config">
+            <div class="modal_header">
+                <h2>Remover membro</h2>
+                <button type="button" class="btn_fechar" id="btn_fechar_remover">✖</button>
+            </div>
+
+            <div class="modal_body">
+                <p>Tem certeza que deseja remover o membro <strong id="nome_remover">NOME</strong>?</p>
+                <p class="equipe-modal-erro" id="erro_remover_membro"></p>
+
+                <div class="buttons">
+                    <button type="button" id="btn_cancelar_remover" class="pop-up-button border-red">CANCELAR</button>
+                    <button type="button" id="btn_confirmar_remover" class="pop-up-button border-green">REMOVER</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="../js/sessao.js"></script>
     <script src="../js/configuracoes.js"></script>
      <script src="../js/equipe.js"></script>

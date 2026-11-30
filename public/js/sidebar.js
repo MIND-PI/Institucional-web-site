@@ -2,11 +2,12 @@ function renderAside() {
     const nav_flow = document.getElementById("nav_flow")
 
     const paginaAtual = window.location.pathname.split("/").pop();
+    
     let pags = {
         "fornecedor": {
             "pages": [
-                { nome: "Saúde da carteira", icone: "bi-headset", link: "./dashboard-lidia.html" },
                 { nome: "Dashboard", icone: "bi-bar-chart-fill", link: "./dashboard-fornecedor.html" },
+                { nome: "Saúde da carteira", icone: "bi-headset", link: "./dashboard-lidia.html" },
                 { nome: "Gerenciamento modelo", icone: "bi-cpu", link: "./gerenciamento-modelo.html" },
                 { nome: "Gerenciamento cliente", icone: "bi-person-video2", link: "./gerenciamento-cliente.html" }
             ]
@@ -24,9 +25,12 @@ function renderAside() {
 
     type.pages.forEach(pag => {
         const paginaAtiva = pag.link.split("/").pop();
-        // marcar dashboard macro como ativo também quando estivermos na página micro do CLP
+
         const isDashboardMicroCLP = paginaAtual === "dashboard-micro-clp.html" && paginaAtiva === "dashboard-macro-CLP.html";
-        const isActive = paginaAtual == paginaAtiva || isDashboardMicroCLP;
+
+        const isDashboardFornecedor = paginaAtual === "dashboard-micro-modelo.html" && paginaAtiva === "dashboard-fornecedor.html";
+
+        const isActive = paginaAtual == paginaAtiva || isDashboardMicroCLP || isDashboardFornecedor;
 
         nav_flow.insertAdjacentHTML("beforeend", `
         <li class="nav-item">

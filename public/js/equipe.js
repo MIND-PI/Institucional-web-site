@@ -140,20 +140,31 @@ function fecharModal(idOverlay) {
 // fecha clicando no X, fora da caixa ou apertando Esc
 function configurarFechamento(idOverlay, idBotaoFechar) {
     var overlay = document.getElementById(idOverlay);
+    var btnFechar = document.getElementById(idBotaoFechar);
 
-    document.getElementById(idBotaoFechar).addEventListener("click", function () {
-        fecharModal(idOverlay);
-    });
-
-    overlay.addEventListener("click", function (evento) {
-        if (evento.target == overlay) {
+    if (btnFechar) {
+        btnFechar.addEventListener("click", function () {
             fecharModal(idOverlay);
-        }
-    });
+        });
+    } else {
+        console.warn("configurarFechamento: botão não encontrado:", idBotaoFechar);
+    }
+
+    if (overlay) {
+        overlay.addEventListener("click", function (evento) {
+            if (evento.target == overlay) {
+                fecharModal(idOverlay);
+            }
+        });
+    } else {
+        console.warn("configurarFechamento: overlay não encontrado:", idOverlay);
+    }
 
     document.addEventListener("keydown", function (evento) {
         if (evento.key == "Escape") {
-            fecharModal(idOverlay);
+            if (overlay) {
+                fecharModal(idOverlay);
+            }
         }
     });
 }
@@ -241,8 +252,8 @@ document.getElementById("btn_confirmar_remover").addEventListener("click", funct
 
 // um único listener para os botões de editar e remover da tabela
 document.getElementById("tabela_equipe").addEventListener("click", function (evento) {
-    var botaoEditar = evento.target.closest(".equipe-btn-edit");
-    var botaoRemover = evento.target.closest(".equipe-btn-delete");
+    var botaoEditar = evento.target.closest(".management-btn-edit");
+    var botaoRemover = evento.target.closest(".management-btn-delete");
 
     if (botaoEditar) {
         abrirModalEditar(botaoEditar.closest("tr").dataset.id);
