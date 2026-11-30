@@ -62,6 +62,10 @@ router.get("/baixarScript/:idClp/:idEmpresa", function (req, res) {
     clpController.baixarScript(req, res);
 });
 
+router.get("/baixarRelatorio/:idClp/:idEmpresa", function (req, res) {
+    clpController.baixarRelatorio(req, res);
+});
+
 
 router.get("/:idClp", function (req, res) {
     clpController.listarClpPorId(req, res)

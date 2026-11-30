@@ -362,8 +362,53 @@ function baixarScript(req, res) {
             zip.append(env, { name: ".env" });
             zip.directory(path.join(__dirname, "../templates/captura"), false);
             zip.finalize();
-        })
-        .catch(function (erro) { console.log(erro); res.status(500).json(erro.sqlMessage); });
+    })
+    .catch(function (erro) { console.log(erro); res.status(500).json(erro.sqlMessage); });
+}
+
+
+// Baixa o último relatório em PDF armazenado no bucket gold
+async function baixarRelatorio(req, res) {
+    var idClp = req.params.idClp;
+    var idEmpresa = req.params.idEmpresa;
+
+    if (isNaN(idClp) || isNaN(idEmpresa)) {
+        res.status(400).send("Id do CLP ou da empresa inválido!");
+        return;
+    }
+
+    const key = `gold/id-empresa-${idEmpresa}/id-clp-${idClp}/relatorio/ultimo_registro.pdf`;
+
+    try {
+        const s3resp = await getS3.getObjectStream(key);
+        if (!s3resp || !s3resp.Body) {
+            return res.status(404).send("Relatório não encontrado!");
+        }
+
+        // Cabeçalhos para forçar download
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="relatorio-clp-${idClp}.pdf"`);
+        if (s3resp.ContentLength) {
+            res.setHeader("Content-Length", s3resp.ContentLength);
+        }
+
+        const stream = s3resp.Body;
+        stream.on("error", function (err) {
+            console.error(err);
+            if (!res.headersSent) {
+                res.status(500).end();
+            } else {
+                res.end();
+            }
+        });
+
+        // Stream direto para o cliente
+        stream.pipe(res);
+        return;
+    } catch (erro) {
+        console.log(erro);
+        return res.status(500).json(erro.message || erro);
+    }
 }
 
 
@@ -383,5 +428,6 @@ module.exports = {
     performanceAnalise,
     predicaoAnalise,
     predicaoMetrica,
-    baixarScript
+    baixarScript,
+    baixarRelatorio
 };

@@ -819,6 +819,7 @@ const periodoSelect = document.getElementById('period_filter');
 const btnEtl = document.getElementById('btn-etl');
 let container_chat_bot = document.getElementById("container_chat_bot")
 let menu_mobile = document.getElementById("menuMobile")
+const btnDownloadReport = document.getElementById("btn-download-report");
 
 let periodoAplicado = periodoSelect.value;
 
@@ -854,6 +855,19 @@ graph_type_value.addEventListener("change", async () => {
     renderMetrics(metrics, graph_type.value)
     atualizarGraficoLinha(data_performance, data_predict)
 })
+
+// Botão de download do relatório em PDF
+if (btnDownloadReport) {
+    btnDownloadReport.addEventListener("click", () => {
+        const id_plc = select_clps.value;
+        const id_empresa = sessionStorage.getItem("ID_EMPRESA");
+        if (!id_plc || !id_empresa) {
+            alert("Selecione um CLP antes de baixar o relatório.");
+            return;
+        }
+        window.location.href = `/clp/baixarRelatorio/${id_plc}/${id_empresa}`;
+    });
+}
 
 // CHAT BOT
 document.getElementById("btn_ia").addEventListener("click", () => {

@@ -17,6 +17,43 @@ async function getUrlS3(key) {
     return url;
 }
 
+// Mesma função, mas aponta para o bucket ETL (BUCKET_NAME_ETL)
+async function getUrlS3ETL(key) {
+    const command = new GetObjectCommand({
+        Bucket: process.env.BUCKET_NAME_ETL,
+        Key: key
+    });
+
+    const url = await getSignedUrl(client, command, { expiresIn: 3600 });
+    return url;
+}
+
+// Retorna o response do S3 com Body como stream (para arquivos binários como PDF)
+async function getObjectStream(key) {
+    try {
+        const response = await client.send(
+            new GetObjectCommand({
+                Bucket: process.env.BUCKET_NAME_ETL,
+                Key: key,
+            }),
+        );
+
+        return response;
+    } catch (caught) {
+        if (caught instanceof NoSuchKey) {
+            console.error(
+                `Error from S3 while getting object "${key}" from "${process.env.BUCKET_NAME_ETL}". No such key exists.`,
+            );
+        } else if (caught instanceof S3ServiceException) {
+            console.error(
+                `Error from S3 while getting object from ${process.env.BUCKET_NAME_ETL}.  ${caught.name}: ${caught.message}`,
+            );
+        } else {
+            throw caught;
+        }
+        return null;
+    }
+}
 // Utilizar para pegar o json em especifico
 async function getObject(key) {
     try {
@@ -91,5 +128,7 @@ async function getMostRecentObject(key) {
 module.exports = {
     getUrlS3,
     getObject,
-    getMostRecentObject
+    getMostRecentObject,
+    getUrlS3ETL,
+    getObjectStream
 }
